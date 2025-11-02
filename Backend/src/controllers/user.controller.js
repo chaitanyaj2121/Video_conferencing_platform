@@ -1,28 +1,41 @@
 import { User } from "../models/user.model.js";
-import bcrypt, { hash } from "bcrypt";
+import bcrypt from "bcrypt";
+import httpStatus from "http-status";
+import crypto from "crypto";
 
 const login = async (req, res) => {
   const { username, password } = req.body;
+
   if (!username || !password) {
     return res
-      .status(400)
-      .JSON({ message: "Username and Password is Required" });
+      .status(httpStatus.BAD_REQUEST)
+      .json({ message: "Username and Password are required" });
   }
+
   try {
-    const user = await User.find({ username });
+    const user = await User.findOne({ username });
     if (!user) {
       return res
         .status(httpStatus.NOT_FOUND)
-        .JSON({ message: "User not Found" });
+        .json({ message: "User not found" });
     }
-    if (bcrypt.compare(password, user.password)) {
-      let token = crypto.randomBytes(20).toString("hex");
-      user.token = token;
-      await user.save();
-      return res.status(httpStatus.OK).JSON({ token: token });
+
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+    if (!isPasswordValid) {
+      return res
+        .status(httpStatus.UNAUTHORIZED)
+        .json({ message: "Invalid password" });
     }
+
+    const token = crypto.randomBytes(20).toString("hex");
+    user.token = token;
+    await user.save();
+
+    return res.status(httpStatus.OK).json({ token });
   } catch (error) {
-    return res.status(500).JSON({ message: "Something went Wrong" });
+    return res
+      .status(httpStatus.INTERNAL_SERVER_ERROR)
+      .json({ message: `Something went wrong: ${error.message}` });
   }
 };
 
@@ -33,7 +46,7 @@ const register = async (req, res) => {
     if (existingUser) {
       return res
         .status(httpStatus.FOUND)
-        .JSON({ message: "User Already exists" });
+        .json({ message: "User Already exists" });
     }
     const hashedPassword = await bcrypt.hash(password, 10);
 
@@ -43,9 +56,9 @@ const register = async (req, res) => {
       password: hashedPassword,
     });
     await newUser.save();
-    res.status(httpStatus.CREATED).JSON({ message: "User Registered" });
+    res.status(httpStatus.CREATED).json({ message: "User Registered" });
   } catch (e) {
-    res.JSON({ message: `Something Went Wrong ${e}` });
+    res.json({ message: `Something Went Wrong ${e}` });
   }
 };
 
