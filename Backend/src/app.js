@@ -21,10 +21,6 @@ const io = connectToSocket(server);
 
 app.set("port", process.env.PORT || 3000);
 
-app.get("/home", (req, res) => {
-  res.send("Hello");
-});
-
 const start = async () => {
   try {
     const connectionDb = await mongoose.connect(
